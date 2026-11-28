@@ -197,6 +197,19 @@ class Code(Tile):
         scroll. Kept until the next set_html, so a rebuild replays it."""
         self.patches[selector] = (html, outer)
         self.run(bridge.patch_call(selector, html, outer))
+    def patch_slot(self, slot, html, outer=False):
+        """Update a keyed [data-ek-slot] element and keep it across rebuilds."""
+        self.patch(bridge.slot_selector(slot), html, outer=outer)
+
+    def patch_many(self, updates):
+        """Apply a sequence of (selector, html) or (selector, html, outer) updates."""
+        for entry in updates:
+            if len(entry) == 3:
+                selector, html, outer = entry
+            else:
+                selector, html = entry
+                outer = False
+            self.patch(selector, html, outer=outer)
 
     def on_message(self, name, handler):
         """handler(data) runs on the clock when the page calls ekSend(name,

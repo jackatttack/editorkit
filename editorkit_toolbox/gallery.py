@@ -13,9 +13,18 @@ Gallery and check every piece still belongs with the others.
     from editorkit_toolbox import gallery
     gallery.open_gallery()
 """
+if __name__ == '__main__':
+    import os
+    import sys
+    _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+    for _mod in [k for k in sys.modules if k.split('.')[0] in ('editorkit', 'editorkit_toolbox')]:
+        del sys.modules[_mod]
+
 import editorkit as ek
 from editorkit.web import cards as card_kit
-from editorkit.web import codeview, prose
+from editorkit.web import codeview, prose, visuals
 from editorkit.web import tiles as web_tiles
 
 
@@ -146,17 +155,132 @@ def code_section():
 
 # --- The window -----------------------------------------------------------
 
+LIVE_SERIES = (28, 42, 35, 64, 58, 81, 74)
+LIVE_BARS = (('Ops applied', 18, '#4CD964'), ('Checks', 57, '#5AA9FF'), ('Skipped', 2, '#FFD166'))
+LIVE_STEPS = (('1 · WRITE', 'ok'), ('2 · REPLACE', 'ok'), ('3 · RUN', 'ok'), ('4 · SKIP', 'warn'))
+
+
+def _live_readout(step, series, latest_val):
+    pct = max(5, min(100, int(latest_val)))
+    prev = series[-2] if len(series) >= 2 else latest_val
+    delta = latest_val - prev
+    delta_str = ('+%d' % delta) if delta >= 0 else ('%d' % delta)
+    tone = '#4CD964' if pct >= 50 else '#FFD166'
+    tone_label = 'HEALTHY' if pct >= 50 else 'WARMING'
+    return (
+        '<div data-ek-slot="live-panel">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+        + '<span style="font:600 13px -apple-system,sans-serif;color:var(--text)">Live Telemetry</span>'
+        + visuals.badge(tone_label, colour=tone)
+        + '</div>'
+        + visuals.stats([
+            ('Sample', '#%d' % step, '', None),
+            ('Latest', '%s%%' % pct, delta_str, tone),
+            ('Tests', '57', 'pass', '#4CD964'),
+        ])
+        + visuals.meter(pct, 100, label='Load · sample #%d' % step, colour=tone, slot='live-meter')
+        + '<div style="margin:8px 0">'
+        + visuals.sparkline(series, width=220, height=38, colour=tone, slot='live-spark')
+        + '</div>'
+        + visuals.steps(LIVE_STEPS, slot='live-steps')
+        + visuals.bars(LIVE_BARS, slot='live-bars')
+        + '</div>'
+    )
+
+
+def live_page(state):
+    """Showcase for visuals.py, patch_slot, and ekSendLatest."""
+    page = card_kit.Page()
+    page.heading('Visuals & Live Bridge')
+    page.prose(
+        prose.text(
+            'KPI strips, badges, step pills, meters, sparklines, and bars use your theme variables '
+            'and `data-ek-slot` so **Pulse** updates in place via `patch_slot`, while **Scrub Burst** '
+            'fires rapid `ekSendLatest` updates that coalesce to the latest sample.'
+        )
+    )
+    page.buttons([
+        card_kit.Action('⚡ Pulse', ('live', 'pulse'), look='go'),
+        card_kit.Action('〰 Scrub Burst', ('live', 'burst')),
+        card_kit.Action('↺ Reset', ('live', 'reset')),
+    ])
+    page.parts.append(
+        '<div class="ek-card" style="padding:12px">'
+        + _live_readout(state['step'], state['series'], state['latest'])
+        + '<div data-ek-slot="live-status" class="ek-note" style="margin-top:8px">%s</div>'
+        % codeview.escape(state['status'])
+        + '</div>'
+    )
+    return page
+
+
 def open_gallery():
     """Open the Gallery over the code (or bring it back)."""
     window = ek.Window(TITLE, emoji=EMOJI, key=WINDOW_KEY)
     prose_tile = web_tiles.Cards(window, zoom_key='gallery-prose')
     cards_tile = web_tiles.Cards(window, zoom_key='gallery-cards')
     code_tile = web_tiles.Cards(window, zoom_key='gallery-code')
+    live_tile = web_tiles.Cards(
+        window,
+        zoom_key='gallery-live',
+        extra_css=visuals.CSS,
+        extra_js=(
+            'window.ekGalleryBurst = function (values) {'
+            '  for (var i = 0; i < values.length; i++) {'
+            '    ekSendLatest("gallery_scrub", {index: i, value: values[i]});'
+            '  }'
+            '};'
+        ),
+    )
+    state = {
+        'step': 1,
+        'series': list(LIVE_SERIES),
+        'latest': LIVE_SERIES[-1],
+        'status': 'Ready — tap Pulse for patch_slot or Scrub Burst for ekSendLatest.',
+    }
+
+    def apply_value(val, source):
+        state['step'] += 1
+        state['latest'] = val
+        state['series'] = (state['series'] + [val])[-12:]
+        state['status'] = '%s · value=%s · coalesced/patched cleanly' % (source, val)
+        live_tile.patch_slot('live-panel', _live_readout(state['step'], state['series'], state['latest']))
+        live_tile.patch_slot('live-status', codeview.escape(state['status']))
+
+    def handle_pick(item):
+        if not isinstance(item, tuple) or not item or item[0] != 'live':
+            return
+        action = item[1]
+        if action == 'pulse':
+            nxt = ((state['latest'] * 7 + 19) % 85) + 12
+            apply_value(nxt, 'Pulse (patch_slot)')
+        elif action == 'burst':
+            live_tile.run('window.ekGalleryBurst([14, 31, 52, 69, 93])')
+        elif action == 'reset':
+            state['step'] = 1
+            state['series'] = list(LIVE_SERIES)
+            state['latest'] = LIVE_SERIES[-1]
+            state['status'] = 'Reset to baseline.'
+            live_tile.show(live_page(state))
+
+    def handle_scrub(data):
+        if isinstance(data, dict) and 'value' in data:
+            apply_value(data['value'], 'Scrub Burst (ekSendLatest #%s)' % data.get('index', '?'))
+
+    live_tile.on_pick = handle_pick
+    live_tile.on_message('gallery_scrub', handle_scrub)
+
     window.add_page('Prose', prose_tile)
     window.add_page('Cards', cards_tile)
     window.add_page('Code', code_tile)
+    window.add_page('Live', live_tile)
     prose_tile.show(prose_page())
     cards_tile.show(cards_page())
     code_tile.set_section(code_section())
+    live_tile.show(live_page(state))
     window.show()
     return window
+
+
+if __name__ == '__main__':
+    open_gallery()

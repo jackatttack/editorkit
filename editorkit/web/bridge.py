@@ -10,6 +10,9 @@ So on every editorkit page:
                                calls fn(data) on the window's clock. data is
                                anything JSON can carry; keep it small (it
                                travels in a link).
+    ekSendLatest(name, data)   coalescing page -> Python: replaces a pending
+                               queued message with the same name so fast
+                               drags or scrubs keep the newest payload.
     ekPatch(selector, html)    Python -> page: tile.patch(selector, html)
                                replaces the inside of every match (outer=True:
                                the elements themselves), without redrawing
@@ -65,6 +68,14 @@ def safe_script(source):
 def patch_call(selector, html, outer=False):
     """The page call tile.patch sends (pure, for tests)."""
     return 'ekPatch(%s, %s, %s)' % (json.dumps(selector), json.dumps(html), 'true' if outer else 'false')
+def slot_selector(slot):
+    """CSS attribute selector for a keyed update slot ('[data-ek-slot="..."]')."""
+    return '[data-ek-slot=%s]' % json.dumps(str(slot))
+
+
+def patch_slot_call(slot, html, outer=False):
+    """JS call that updates a keyed [data-ek-slot] element (pure, for tests)."""
+    return patch_call(slot_selector(slot), html, outer=outer)
 
 
 # ---- Page side ------------------------------------------------------------------
@@ -80,10 +91,31 @@ function ekFlush() {
   window.location.href = ekOutbox.shift();
   setTimeout(ekFlush, __GAP__);
 }
-function ekSend(name, data) {
-  var message = {name: String(name), data: data === undefined ? null : data};
-  ekOutbox.push(SCHEME + 'msg/' + encodeURIComponent(JSON.stringify(message)));
+function enqueueMessage(name, data, coalesce) {
+  var key = String(name);
+  var message = {name: key, data: data === undefined ? null : data};
+  var url = SCHEME + 'msg/' + encodeURIComponent(JSON.stringify(message));
+  if (coalesce) {
+    for (var i = 1; i < ekOutbox.length; i++) {
+      var decoded = decodeURIComponent(ekOutbox[i].slice((SCHEME + 'msg/').length));
+      try {
+        var existing = JSON.parse(decoded);
+        if (existing && existing.name === key) {
+          ekOutbox[i] = url;
+          if (!ekSending) { ekSending = true; setTimeout(ekFlush, 0); }
+          return;
+        }
+      } catch (error) {}
+    }
+  }
+  ekOutbox.push(url);
   if (!ekSending) { ekSending = true; setTimeout(ekFlush, 0); }
+}
+function ekSend(name, data) {
+  enqueueMessage(name, data, false);
+}
+function ekSendLatest(name, data) {
+  enqueueMessage(name, data, true);
 }
 function ekPatch(selector, html, outer) {
   var found = document.querySelectorAll(selector);
@@ -94,6 +126,7 @@ function ekPatch(selector, html, outer) {
   return found.length;
 }
 window.ekSend = ekSend;
+window.ekSendLatest = ekSendLatest;
 window.ekPatch = ekPatch;
 """.replace('__GAP__', str(SEND_GAP_MS))
 
