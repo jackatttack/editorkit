@@ -9,11 +9,17 @@ metrics and trends without external chart libraries. Every helper is pure and
 returns HTML strings; optional slot names emit data-ek-slot attributes for
 incremental updates via tile.patch_slot.
 """
+import html
 import math
 
 from . import codeview
 
-escape = codeview.escape
+escape = codeview.escape       # text between tags; quotes left alone
+
+
+def _attribute(text):
+    """Text safe inside a double-quoted attribute (quotes escaped too)."""
+    return html.escape(str(text), quote=True)
 
 
 # ---- Settings (editable) ---------------------------------------------------
@@ -32,6 +38,9 @@ STEP_COLOURS = {
     'skipped': '#FFD166',
     'bad': '#FF5E5E',
     'failed': '#FF5E5E',
+    'success': '#4CD964',        # Anvil's tone names
+    'warning': '#FFD166',
+    'danger': '#FF5E5E',
 }
 
 
@@ -40,13 +49,13 @@ STEP_COLOURS = {
 def _slot_attr(slot):
     if not slot:
         return ''
-    return ' data-ek-slot="%s"' % escape(str(slot))
+    return ' data-ek-slot="%s"' % _attribute(slot)
 
 
 def _accent_style(colour):
     if not colour:
         return ''
-    return ' style="--v:%s"' % escape(str(colour))
+    return ' style="--v:%s"' % _attribute(colour)
 
 
 # ---- Builders ----------------------------------------------------------------
@@ -58,7 +67,7 @@ def meter(value, total=100, label='', colour=None, slot=None):
         num = float(value)
     except (TypeError, ValueError):
         num, denom = 0.0, 100.0
-    if denom <= 0 or math.isnan(denom):
+    if denom <= 0 or math.isnan(denom) or math.isnan(num):
         ratio = 0.0
     else:
         ratio = max(0.0, min(1.0, num / denom))
@@ -214,13 +223,16 @@ CSS = """
 .ek-vis-stat { padding: 7px 9px; border-radius: 10px; background: var(--wash);
     border: 1px solid var(--line, var(--rule)); }
 .ek-vis-stat-val { font-size: 16px; font-weight: 650; color: var(--v, var(--text));
+    color: color-mix(in srgb, var(--v, var(--text)) 55%, var(--text));
     font-variant-numeric: tabular-nums; line-height: 1.2; }
 .ek-vis-stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px;
     display: flex; align-items: center; gap: 4px; }
-.ek-vis-stat-delta { color: var(--v, var(--accent)); font-weight: 600; }
+.ek-vis-stat-delta { color: var(--v, var(--accent)); font-weight: 600;
+    color: color-mix(in srgb, var(--v, var(--accent)) 55%, var(--text)); }
 .ek-vis-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
     font: 600 11px/1.3 -apple-system, sans-serif; letter-spacing: 0.02em;
     color: var(--v, var(--accent)); background: var(--wash-strong);
+    color: color-mix(in srgb, var(--v, var(--accent)) 55%, var(--text));
     border: 1px solid var(--v, var(--line, var(--rule))); }
 .ek-vis-steps { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0;
     font: 12px/1.2 -apple-system, sans-serif; }

@@ -68,6 +68,8 @@ def safe_script(source):
 def patch_call(selector, html, outer=False):
     """The page call tile.patch sends (pure, for tests)."""
     return 'ekPatch(%s, %s, %s)' % (json.dumps(selector), json.dumps(html), 'true' if outer else 'false')
+
+
 def slot_selector(slot):
     """CSS attribute selector for a keyed update slot ('[data-ek-slot="..."]')."""
     return '[data-ek-slot=%s]' % json.dumps(str(slot))
@@ -96,7 +98,7 @@ function enqueueMessage(name, data, coalesce) {
   var message = {name: key, data: data === undefined ? null : data};
   var url = SCHEME + 'msg/' + encodeURIComponent(JSON.stringify(message));
   if (coalesce) {
-    for (var i = 1; i < ekOutbox.length; i++) {
+    for (var i = 0; i < ekOutbox.length; i++) {
       var decoded = decodeURIComponent(ekOutbox[i].slice((SCHEME + 'msg/').length));
       try {
         var existing = JSON.parse(decoded);

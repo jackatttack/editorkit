@@ -201,6 +201,11 @@ class Page:
             '<div style="padding:0 0 12px">%s</div></details>'
             % (' open' if open else '', escape(title), body))
 
+    def html(self, markup):
+        """Raw HTML as its own part of the page, for pieces the kit has no
+        method for (editorkit.web.visuals, say). Escaping is the caller's job."""
+        self.parts.append(markup)
+
     def section(self):
         """(html, items) for tiles.Code.set_section (tiles.Cards.show calls it)."""
         return ''.join(self.parts), self.ids.items

@@ -13,15 +13,6 @@ Gallery and check every piece still belongs with the others.
     from editorkit_toolbox import gallery
     gallery.open_gallery()
 """
-if __name__ == '__main__':
-    import os
-    import sys
-    _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    if _root not in sys.path:
-        sys.path.insert(0, _root)
-    for _mod in [k for k in sys.modules if k.split('.')[0] in ('editorkit', 'editorkit_toolbox')]:
-        del sys.modules[_mod]
-
 import editorkit as ek
 from editorkit.web import cards as card_kit
 from editorkit.web import codeview, prose, visuals
@@ -204,7 +195,7 @@ def live_page(state):
         card_kit.Action('〰 Scrub Burst', ('live', 'burst')),
         card_kit.Action('↺ Reset', ('live', 'reset')),
     ])
-    page.parts.append(
+    page.html(
         '<div class="ek-card" style="padding:12px">'
         + _live_readout(state['step'], state['series'], state['latest'])
         + '<div data-ek-slot="live-status" class="ek-note" style="margin-top:8px">%s</div>'
@@ -244,7 +235,8 @@ def open_gallery():
         state['latest'] = val
         state['series'] = (state['series'] + [val])[-12:]
         state['status'] = '%s · value=%s · coalesced/patched cleanly' % (source, val)
-        live_tile.patch_slot('live-panel', _live_readout(state['step'], state['series'], state['latest']))
+        live_tile.patch_slot('live-panel', _live_readout(state['step'], state['series'], state['latest']),
+                             outer=True)
         live_tile.patch_slot('live-status', codeview.escape(state['status']))
 
     def handle_pick(item):

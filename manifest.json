@@ -1,8 +1,8 @@
 {
  "name": "editorkit",
  "app": "Toolbox for Pythonista",
- "version": "0.7.0",
- "staged": "2026-11-28 19:03",
+ "version": "0.7.1",
+ "staged": "2026-11-29 10:22",
  "files": [
   [
    "LICENSE",
@@ -274,11 +274,11 @@
   ],
   [
    "editorkit/web/bridge.py",
-   5791
+   5793
   ],
   [
    "editorkit/web/cards.py",
-   12729
+   12949
   ],
   [
    "editorkit/web/codeview.py",
@@ -322,7 +322,7 @@
   ],
   [
    "editorkit/web/tiles/code.py",
-   20993
+   20994
   ],
   [
    "editorkit/web/tiles/feed.py",
@@ -342,7 +342,7 @@
   ],
   [
    "editorkit/web/visuals.py",
-   10532
+   11073
   ],
   [
    "editorkit/windows/__init__.py",
@@ -474,7 +474,7 @@
   ],
   [
    "editorkit_toolbox/gallery.py",
-   12415
+   12126
   ],
   [
    "editorkit_toolbox/hub.py",
