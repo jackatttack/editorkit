@@ -46,6 +46,7 @@ class FullSheet(ui.View):
         self.overlay = None              # the window's sheet over the page, or None
         self.leaving = False             # set when the window closes the sheet itself
         self.palette = window.palette
+        self.tabs = []                   # the window's tabs, under the header (2+ pages)
         self.header = ui.View()
         self.add_subview(self.header)
         self.buttons = []
@@ -62,6 +63,7 @@ class FullSheet(ui.View):
         self.add_subview(page_view)
         if accessory is not None:
             self.add_subview(accessory[0])
+        self.set_tabs()
         self.set_overlay(overlay)
         self.restyle()
         self.refresh()
@@ -95,6 +97,44 @@ class FullSheet(ui.View):
                 self.add_subview(view)
             view.bring_to_front()
         self.layout()                    # ui.View has no set_needs_layout
+
+    def set_tabs(self):
+        """The window's tabs as a strip under the header (Panel.set_tabs'
+        look), when it has more than one page; the current one lit."""
+        names = list(self.window.page_names())
+        wanted = names if len(names) > 1 else []
+        if [tab.title for tab in self.tabs] != wanted:
+            for tab in self.tabs:
+                self.remove_subview(tab)
+            self.tabs = []
+            for name in wanted:
+                tab = ui.Button(title=name, font=('<system>', 13))
+                tab.corner_radius = 8
+                tab.action = self.tab_tapped
+                self.add_subview(tab)
+                self.tabs.append(tab)
+        colours = self.colours()
+        for tab in self.tabs:
+            chosen = tab.title == self.window.page
+            tab.tint_color = colours['accent'] if chosen else self.palette.dim
+            tab.background_color = colours['button'] if chosen else look.CLEAR
+        self.layout()
+
+    def tab_tapped(self, sender):
+        self.window.set_page(sender.title)   # stays full screen (Window._show_page_full)
+
+    def show_page(self, view):
+        """Swap the page shown (a tab while full screen); the window's sheet
+        stays on top."""
+        if view is self.page_view:
+            return
+        if self.page_view is not None:
+            places.take_away(self.page_view)
+        self.page_view = view
+        self.add_subview(view)
+        if self.overlay is not None:
+            self.overlay.bring_to_front()
+        self.set_tabs()
 
     def parts(self):
         """Every view the window lent: given back by leave_full."""
@@ -132,7 +172,7 @@ class FullSheet(ui.View):
             button.tint_color = colours['accent']
         self.heading.text_color = colours['text']
         self.header.hidden = not self.shows_header()
-        self.layout()
+        self.set_tabs()                  # lays out too
 
     def refresh(self):
         """Title and emoji from the window (set_title calls this)."""
@@ -179,6 +219,13 @@ class FullSheet(ui.View):
                               header_height)
 
         y = top + header_height
+        if self.tabs:
+            tab_width = (width - 2 * look.EDGE) / float(len(self.tabs))
+            tab_font = ('<system>', 13 if tab_width >= 72 else 11)
+            for number, tab in enumerate(self.tabs):
+                tab.frame = (look.EDGE + number * tab_width, y, max(0, tab_width - 4), look.TAB_HEIGHT)
+                tab.font = tab_font
+            y += look.TAB_HEIGHT
         if self.accessory is not None:
             view, height = self.accessory
             view.frame = (0, y, width, height)

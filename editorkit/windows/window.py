@@ -592,8 +592,11 @@ class Window(Homes, Moves, Gestures):
             return
         self._page_hook('page_hidden')
         self.page = name
-        # Every place where the panel shows its page; a pin shows none.
-        if self.place in ('panel', 'dock', 'console'):
+        # Full screen: the sheet swaps its page. Otherwise every place where
+        # the panel shows its page; a pin shows none.
+        if self.is_full():
+            self._show_page_full()
+        elif self.place in ('panel', 'dock', 'console'):
             self._ensure_page()
         if self.panel is not None:
             self.panel.set_tabs(self.page_names(), self.page)
@@ -778,6 +781,19 @@ class Window(Homes, Moves, Gestures):
             entry[2] = content.view_for(entry[1], self)
         self.panel.show_page(entry[2])
         self.panel.set_tabs(self.page_names(), self.page)
+        self._page_hook('page_shown')
+
+    def _show_page_full(self):
+        """Full screen: the sheet shows the current page (set_page while full),
+        built on first use as the panel would; leave_full gives it back."""
+        entry = self._entry(self.page)
+        sheet = getattr(self, 'full_sheet', None)
+        if entry is None or sheet is None:
+            return
+        if entry[2] is None:
+            entry[2] = content.view_for(entry[1], self)
+        sheet.show_page(entry[2])
+        self.full_view = entry[2]
         self._page_hook('page_shown')
 
     def _page_hook(self, name):
