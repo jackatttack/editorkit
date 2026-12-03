@@ -1,8 +1,8 @@
 {
  "name": "editorkit",
  "app": "Toolbox for Pythonista",
- "version": "0.7.2",
- "staged": "2026-11-30 12:36",
+ "version": "0.7.3",
+ "staged": "2026-12-03 17:20",
  "files": [
   [
    "LICENSE",
@@ -390,7 +390,7 @@
   ],
   [
    "editorkit/windows/places.py",
-   13299
+   13857
   ],
   [
    "editorkit/windows/rules.py",
@@ -690,7 +690,7 @@
   ],
   [
    "install.py",
-   8394
+   8925
   ],
   [
    "launchers/Toolbox.py",

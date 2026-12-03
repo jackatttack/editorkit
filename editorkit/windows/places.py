@@ -221,14 +221,25 @@ def slide_console(show, seconds):
 
 
 def in_root(native_view, frame):
-    """frame, given in native_view's coordinates, in the root view's."""
+    """frame, given in native_view's coordinates, in the root view's.
+
+    native_view None (no editor view: a PDF or image tab is in front) counts
+    as the root view, so a move still lands instead of crashing (2026-12-01:
+    Anvil's move to the console failed with a PDF tab open)."""
+    if native_view is None:
+        return tuple(float(value) for value in frame)
     rect = native_view.convertRect_toView_(cg_rect(frame), root_view())
     return (float(rect.origin.x), float(rect.origin.y),
             float(rect.size.width), float(rect.size.height))
 
 
 def convert(frame, from_native, to_native):
-    """frame, given in from_native's coordinates, in to_native's."""
+    """frame, given in from_native's coordinates, in to_native's.
+
+    A view that is None (no editor view: a PDF or image tab is in front)
+    counts as the root view, as in in_root."""
+    from_native = from_native if from_native is not None else root_view()
+    to_native = to_native if to_native is not None else root_view()
     rect = from_native.convertRect_toView_(cg_rect(frame), to_native)
     return (float(rect.origin.x), float(rect.origin.y),
             float(rect.size.width), float(rect.size.height))

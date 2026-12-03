@@ -16,6 +16,7 @@ examples you changed are kept too: an update moves your version to
 Documents/_to_delete before the new one lands (update_learn_folder).
 """
 import filecmp
+import importlib
 import io
 import os
 import shutil
@@ -50,6 +51,19 @@ SET_ASIDE = os.path.join(DOCUMENTS, '_to_delete')
 def here():
     path = globals().get('__file__') or ''
     return os.path.dirname(os.path.abspath(path)) if path else os.getcwd()
+
+
+def make_importable():
+    """Let this run import what it just installed, even on a fresh phone.
+
+    If site-packages-3 was missing or empty when Python first looked,
+    Python remembers that and keeps saying "No module named editorkit"
+    after the install. Put the folder on the path and forget the old look.
+    """
+    if SITE_PACKAGES not in sys.path:
+        sys.path.append(SITE_PACKAGES)
+    sys.path_importer_cache.pop(SITE_PACKAGES, None)
+    importlib.invalidate_caches()
 
 
 def has_packages(folder):
@@ -183,6 +197,7 @@ def main():
                 replace_tree(source, os.path.join(HOME, folder))
             print('  ✓ Toolbox/%s' % folder)
         forget_modules()
+        make_importable()
         import editorkit
         from editorkit import wrench
         wrench.add_wrench_action(os.path.join(HOME, LAUNCHER), WRENCH_TITLE,
